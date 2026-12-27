@@ -222,7 +222,9 @@ dist/
 └── client/                        # React + TypeScript frontend (same for both backends)
 ```
 
-`dev.sh` order: start DB container → wait healthy → `npx prisma migrate deploy` → `npm run dev`
+`dev.sh` order: start DB container → wait healthy → `npm install` → `npx prisma db push` → `npm run dev`
+
+`prisma db push` creates the tables directly from `schema.prisma`; no migration files are generated for the Node backend.
 
 Both backends produce an identical React client under `client/`:
 
@@ -248,7 +250,7 @@ client/
         └── {Model}Page.tsx   # CRUD table + inline form
 ```
 
-No local database client required — migrations run inside the container.
+No local database client required.
 
 ## Authentication
 

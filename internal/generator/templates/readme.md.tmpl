@@ -7,13 +7,13 @@ Generated full-stack web application.
 | Layer    | Technology                      |
 |----------|---------------------------------|
 | Database | {{if .IsMySQL}}MySQL{{else}}PostgreSQL{{end}}              |
-| Server   | Go + Gin + GORM                 |
+| Server   | {{if .IsNode}}Node.js + Express + Prisma{{else}}Go + Gin + GORM{{end}}                 |
 | Client   | React + TypeScript + Vite       |
 
 ## Getting started
 
 ```bash
-# Start the database, apply migrations, and run the server
+# Start the database, {{if .IsNode}}sync the schema{{else}}apply migrations{{end}}, and run the server
 ./dev.sh
 
 # Stop all containers
@@ -40,6 +40,7 @@ Configured in `.env`:
 | `DB_PASSWORD` | Database password                  |
 | `DB_NAME`     | Database name                      |
 {{if .IsMySQL}}{{else}}| `DB_SSLMODE`  | SSL mode (default: `disable`)      |
+{{end}}{{if .IsNode}}| `DATABASE_URL` | Connection string used by Prisma  |
 {{end}}{{if .HasAuth}}| `JWT_SECRET`  | Secret key for signing JWT tokens  |
 {{end}}
 ## API
