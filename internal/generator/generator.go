@@ -3,6 +3,7 @@ package generator
 import (
 	_ "embed"
 	"fmt"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -820,16 +821,28 @@ func GenerateGoMod(cfg *Config) (string, error) {
 	return buf.String(), nil
 }
 
+// databaseURL builds the connection string Prisma reads from DATABASE_URL.
+func databaseURL(db DatabaseConfig) string {
+	scheme := "postgresql"
+	if db.Driver == "mysql" {
+		scheme = "mysql"
+	}
+	// QueryEscape also escapes "$" and "&", which matters because dev.sh sources .env.
+	esc := func(v string) string { return strings.ReplaceAll(url.QueryEscape(v), "+", "%20") }
+	return fmt.Sprintf("%s://%s:%s@%s:%d/%s", scheme, esc(db.User), esc(db.Password), db.Host, db.Port, esc(db.Name))
+}
+
 func GenerateEnv(cfg *Config) (string, error) {
 	data := struct {
-		AppPort    int
-		DBHost     string
-		DBPort     int
-		DBUser     string
-		DBPassword string
-		DBName     string
-		HasAuth    bool
-		IsMySQL    bool
+		AppPort     int
+		DBHost      string
+		DBPort      int
+		DBUser      string
+		DBPassword  string
+		DBName      string
+		HasAuth     bool
+		IsMySQL     bool
+		DatabaseURL string
 	}{
 		AppPort:    cfg.App.Port,
 		DBHost:     cfg.Database.Host,
@@ -839,6 +852,9 @@ func GenerateEnv(cfg *Config) (string, error) {
 		DBName:     cfg.Database.Name,
 		HasAuth:    cfg.Auth != nil,
 		IsMySQL:    cfg.Database.Driver == "mysql",
+	}
+	if cfg.App.Server == "node" {
+		data.DatabaseURL = databaseURL(cfg.Database)
 	}
 	var buf strings.Builder
 	if err := template.Must(template.New(".env").Parse(envTmpl)).Execute(&buf, data); err != nil {
@@ -886,6 +902,7 @@ func GenerateReadme(cfg *Config) (string, error) {
 		AppName       string
 		Port          int
 		IsMySQL       bool
+		IsNode        bool
 		HasAuth       bool
 		IdentityField string
 		Models        []Model
@@ -893,6 +910,7 @@ func GenerateReadme(cfg *Config) (string, error) {
 		AppName:       cfg.App.Name,
 		Port:          cfg.App.Port,
 		IsMySQL:       cfg.Database.Driver == "mysql",
+		IsNode:        cfg.App.Server == "node",
 		HasAuth:       cfg.Auth != nil,
 		IdentityField: identityField,
 		Models:        cfg.Models,

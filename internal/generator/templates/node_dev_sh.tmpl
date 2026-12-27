@@ -27,20 +27,22 @@ until docker compose exec -T postgres pg_isready -U "$DB_USER" -d "$DB_NAME" >/d
 done
 echo " ready"
 {{end}}
-# ── 2. Migrations (Prisma) ─────────────────────────────────────────────────────
-echo "▸ Applying migrations..."
-npx prisma migrate deploy
-echo "  migrations applied"
-
-# ── 3. Server ──────────────────────────────────────────────────────────────────
+# ── 2. Dependencies ────────────────────────────────────────────────────────────
+# Installed first so that npx uses the Prisma version pinned in package.json.
 echo "▸ Installing server dependencies..."
 npm install
 
+# ── 3. Schema (Prisma) ─────────────────────────────────────────────────────────
+echo "▸ Syncing database schema..."
+npx prisma db push
+echo "  schema synced"
+
+# ── 4. Server ──────────────────────────────────────────────────────────────────
 echo "▸ Starting server on port {{.Port}} (background)..."
 npm run dev &
 SERVER_PID=$!
 
-# ── 4. Client ──────────────────────────────────────────────────────────────────
+# ── 5. Client ──────────────────────────────────────────────────────────────────
 echo "▸ Installing client dependencies..."
 (cd client && npm install)
 
