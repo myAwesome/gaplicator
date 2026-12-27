@@ -15,6 +15,33 @@ export function jwtMiddleware(req, res, next) {
   }
 }
 
+// Client for the CRUD routes: the password hash never appears in results (nested
+// relations included), and passwords are hashed on write.
+export function protectPasswords(prisma) {
+  return prisma.$extends({
+    result: {
+      {{.ModelCamel}}: {
+        password: { needs: {}, compute: () => undefined },
+      },
+    },
+    query: {
+      {{.ModelCamel}}: {
+        async create({ args, query }) {
+          const data = { ...args.data };
+          if (data.password) data.password = await bcrypt.hash(data.password, 10);
+          return query({ ...args, data });
+        },
+        async update({ args, query }) {
+          const data = { ...args.data };
+          if (data.password) data.password = await bcrypt.hash(data.password, 10);
+          else delete data.password; // left empty: keep the current one
+          return query({ ...args, data });
+        },
+      },
+    },
+  });
+}
+
 export function registerAuthRoutes(app, prisma) {
   app.post('/api/auth/register', async (req, res) => {
     try {

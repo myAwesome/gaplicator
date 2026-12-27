@@ -149,3 +149,35 @@ func TestNodeDevScript_InstallsBeforePrisma(t *testing.T) {
 		t.Errorf("npm install must run before prisma db push:\n%s", out)
 	}
 }
+
+func TestNodeAuth_PasswordNotExposed(t *testing.T) {
+	cfg := nodeTestConfig()
+	cfg.Auth = &AuthConfig{Model: "users"}
+	cfg.Models[0].Fields = append(cfg.Models[0].Fields, Field{Name: "password", Type: "varchar(255)", Required: true})
+
+	routes, err := GenerateNodeRoutes(cfg)
+	if err != nil {
+		t.Fatalf("GenerateNodeRoutes: %v", err)
+	}
+	if strings.Contains(routes, "password") {
+		t.Error("routes.js must not search, filter or sort by password")
+	}
+
+	index, err := GenerateNodeIndex(cfg)
+	if err != nil {
+		t.Fatalf("GenerateNodeIndex: %v", err)
+	}
+	assertContains(t, index, "registerRoutes(api, protectPasswords(prisma))", "registerAuthRoutes(app, prisma)")
+
+	auth, err := GenerateNodeAuth(cfg)
+	if err != nil {
+		t.Fatalf("GenerateNodeAuth: %v", err)
+	}
+	assertContains(t, auth, "password: { needs: {}, compute: () => undefined }")
+
+	// Without auth, "password" is an ordinary field.
+	cfg.Auth = nil
+	if routes, _ = GenerateNodeRoutes(cfg); !strings.Contains(routes, "password") {
+		t.Error("password must stay filterable without auth")
+	}
+}
