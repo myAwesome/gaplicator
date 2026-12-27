@@ -76,7 +76,7 @@ func prismaClientName(modelName string) string {
 	return strings.ToLower(structName[:1]) + structName[1:]
 }
 
-func buildNodeRouteData(models []Model, isMySQL bool) nodeRoutesData {
+func buildNodeRouteData(models []Model, isMySQL bool, auth *AuthConfig) nodeRoutesData {
 	nodeModels := make([]nodeModelData, 0, len(models))
 	for _, m := range models {
 		sortCols := []string{"id"}
@@ -86,6 +86,9 @@ func buildNodeRouteData(models []Model, isMySQL bool) nodeRoutesData {
 		var searchCols []string
 		var filterCols []nodeFilterColumn
 		for _, f := range m.Fields {
+			if auth != nil && m.Name == auth.Model && f.Name == "password" {
+				continue // searching or sorting by the hash would leak it
+			}
 			sortCols = append(sortCols, f.Name)
 			lower := strings.ToLower(f.Type)
 			isText := strings.HasPrefix(lower, "text") || strings.HasPrefix(lower, "varchar") || strings.HasPrefix(lower, "char")
@@ -128,7 +131,7 @@ func buildNodeRouteData(models []Model, isMySQL bool) nodeRoutesData {
 }
 
 func GenerateNodeRoutes(cfg *Config) (string, error) {
-	data := buildNodeRouteData(cfg.Models, cfg.Database.Driver == "mysql")
+	data := buildNodeRouteData(cfg.Models, cfg.Database.Driver == "mysql", cfg.Auth)
 	var buf strings.Builder
 	if err := template.Must(template.New("node_routes_js").Parse(nodeRoutesJSTmpl)).Execute(&buf, data); err != nil {
 		return "", fmt.Errorf("execute node_routes_js template: %w", err)
